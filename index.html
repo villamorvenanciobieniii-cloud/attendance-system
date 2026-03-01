@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MIST SHS Attendance and Activity Record</title>
+
+<style>
+  body { 
+    font-family: Arial, sans-serif; 
+    margin:0; 
+    padding:0; 
+    background: linear-gradient(rgba(255,255,255,0.88), rgba(255,255,255,0.88)),
+                url('logo.png') no-repeat center center fixed;
+    background-size: cover;
+  }
+
+  .container { 
+    width: 90%; 
+    max-width: 500px;
+    margin: 30px auto; 
+    padding:20px; 
+    background:#fff; 
+    box-shadow:0 0 15px rgba(0,0,0,0.15); 
+    border-radius:12px; 
+    transition: all 0.3s ease-in-out; 
+  }
+
+  h1,h2,h3 { text-align:center; font-size: 1.2em; }
+
+  button { 
+    padding:10px 20px; 
+    margin:5px; 
+    cursor:pointer; 
+    border:none; 
+    border-radius:5px; 
+    background:#007bff; 
+    color:white; 
+    font-weight:bold; 
+    transition: all 0.3s ease;
+  }
+
+  button:hover { background:#0056b3; transform: scale(1.05); }
+
+  .delete-btn { background:#dc3545; }
+  .delete-btn:hover { background:#b02a37; }
+  .back-btn { background:#6c757d; }
+
+  select, input[type="text"], input[type="password"], input[type="date"] { 
+    width:100%; 
+    padding:10px; 
+    margin:10px 0; 
+    border-radius:5px; 
+    border:1px solid #ccc; 
+  }
+
+  ul { list-style:none; padding:0; max-height:250px; overflow-y:auto; }
+
+  li { 
+    padding:10px; 
+    margin:5px 0; 
+    background:#e0e0e0; 
+    border-radius:5px; 
+    cursor:pointer; 
+    transition:0.2s; 
+    display:flex; 
+    justify-content:space-between; 
+    align-items:center; 
+  }
+
+  li:hover { background:#c8c8c8; transform: scale(1.02); }
+
+  .missing { color:red; font-weight:bold; flex:1; }
+
+  .teacher-section { margin-top:20px; text-align:center; }
+
+  .password-container { position: relative; }
+  .toggle-password { 
+    position: absolute; 
+    right: 10px; 
+    top: 12px; 
+    cursor: pointer; 
+    color:#007bff; 
+    font-weight:bold; 
+  }
+
+  .delete-activity { background:#dc3545; color:#fff; border:none; padding:3px 8px; border-radius:4px; cursor:pointer; }
+  .delete-activity:hover { background:#b02a37; }
+</style>
+</head>
+
+<body>
+
+<div class="container" id="app">
+  <h1>MIST SHS Attendance and Activity Record</h1>
+
+  <!-- LOGIN SCREEN -->
+  <div id="login-screen">
+    <select id="role">
+      <option value="">Select Access</option>
+      <option value="teacher">Teacher/Admin Login</option>
+      <option value="guest">Guest</option>
+    </select>
+
+    <div id="teacher-login" style="display:none;">
+      <input type="text" id="teacher-name" placeholder="Enter Teacher Name">
+      <div class="password-container">
+        <input type="password" id="teacher-password" placeholder="Enter Password">
+        <span class="toggle-password" onclick="togglePassword()">👁️</span>
+      </div>
+      <button onclick="loginTeacher()">Login</button>
+    </div>
+
+    <div id="guest-login" style="display:none;">
+      <button onclick="continueAsGuest()">Continue as Guest</button>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboard" style="display:none;">
+    <h2>Select Strand</h2>
+    <select id="strand" onchange="populateSections()">
+      <option value="">Select Strand</option>
+      <option value="STEM">STEM</option>
+      <option value="HUMSS">HUMSS</option>
+      <option value="ABM">ABM</option>
+      <option value="Home Economics">Home Economics</option>
+      <option value="TM">TM</option>
+      <option value="GAS">GAS</option>
+      <option value="ICT">ICT</option>
+    </select>
+
+    <div id="section-div" style="display:none;">
+      <h3>Select Section</h3>
+      <select id="section">
+        <option value="">Select Section</option>
+      </select>
+    </div>
+
+    <button onclick="showStudents()">Show Students</button>
+    <button class="back-btn" onclick="logout()">Back</button>
+    <ul id="student-list"></ul>
+  </div>
+
+  <!-- STUDENT PROFILE -->
+  <div id="student-profile" style="display:none;">
+    <h2 id="student-name"></h2>
+    <h3>Missing Activities:</h3>
+    <ul id="missing-activities"></ul>
+    <h3>Absences:</h3>
+    <ul id="absences"></ul>
+
+    <div class="teacher-section" id="teacher-section" style="display:none;">
+      <input type="text" id="new-activity" placeholder="Enter new missing activity">
+      <button onclick="addMissingActivity()">Add Activity</button>
+      <hr>
+      <input type="date" id="new-absence">
+      <button onclick="addAbsence()">Add Absence</button>
+    </div>
+
+    <button class="back-btn" onclick="backToDashboard()">Back</button>
+  </div>
+</div>
+
+<script>
+const teachers = [
+  { name: "Salve Samoya", password: "123" },
+  { name: "Sir Art", password: "1234" },
+  { name: "Ma’am Anna", password: "12345" }
+];
+
+const strandSections = {
+  "STEM": ["Silver", "Bronze"],
+  "HUMSS": ["Blue", "Yellow", "Red"],
+  "ICT": ["Gray"],
+  "Home Economics": ["HE"],
+  "ABM": ["ABM"],
+  "TM": ["TM"],
+  "GAS": ["GAS"]
+};
+
+// ----- FULL STUDENT DATA -----
+let studentsData = JSON.parse(localStorage.getItem('studentsData')) || [
+  // STEM Silver
+  // STEM Silver
+{name:"ABAJA, DANICA MAY SAN JOSE", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"ALARCON, JHON PAUL MAGALSO", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"BALLAD, CONNIE BACUD", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"BELMONTE, RICHARD RUSTRIA", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"BERI, CHARMAEI ARCIBAL", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"CAWAN, QUIENTIN ZEDRIC CORCUERA", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"DOJITILLO, MUJAHID LOMEDA", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"DOLOGUIN, MARIA ELAIZA MALIG-ON", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"DUMLAD, MARY GRACILYN LOMBENDENCIO", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"ERAN, RENOA DELMAR ESCUETA", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"FERNANDO, JARBY INOJALES", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"GALVEZ, KIMMY BOYD", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"GARZON, ASHLIE JENNIFER CAUBIC", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"JOCOM, FRANCIS JEAL PURA", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"LALO, JENNY NATIOLA", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"LIBA, IRISH FAITH MANGADLAO", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"LOBRIO, ALQUEDA CABUS", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"NACARIO, SAMANTHA KROSITA CAPA", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"SAMONTE, KRISTA", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"TAROY, CHARMI ANDAYA", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"RADORES, REGIE CABRAL", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+{name:"VILLAMIN, SAMANTHA NICOLE BUGAGAD", grade:"11", strand:"STEM", section:"Silver", missing:[], absences:[]},
+
+  // ICT Gray (existing)
+  {name:"Abe, Nica Joy Tumazar", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Barwel, Ahya Coline Dela Cerna", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Bose, Mark Laurence Calawin", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Callao, Ken", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Cruz, Cristian Lagbunan", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"De Guzman, Janna Mae Garcia", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Fuensalida, John Nicole Bracero", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Garcia, Erwin George Bulan", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Juebo, Manuel Mabag", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Llames, Crispin Usejo", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Matalog, Dominic Sardido", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Olaes, Jastine Dale", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Perales, John Cedric", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Petrolia, Mark Allen Gascon", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Príncipe, Vanessa Nacario", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Quiza, Angelica Eusebio", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Reoner, JV Padoginog", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Silastre, Schinichi Conrad", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Teberio, Denver", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Tilleros, Elrhech Nacional", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Villamor, Venancio Bien Fajardo", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]},
+  {name:"Yagdulas, John Arvin Bautista", grade:"11", strand:"ICT", section:"Gray", missing:[], absences:[]}
+];
+
+let currentUser = null;
+let currentStudent = null;
+
+localStorage.setItem('studentsData', JSON.stringify(studentsData));
+
+const roleSelect = document.getElementById('role');
+const teacherLogin = document.getElementById('teacher-login');
+const guestLogin = document.getElementById('guest-login');
+
+roleSelect.addEventListener('change', function() {
+  if(this.value === 'teacher'){ teacherLogin.style.display = 'block'; guestLogin.style.display = 'none'; }
+  else if(this.value === 'guest'){ guestLogin.style.display = 'block'; teacherLogin.style.display = 'none'; }
+  else{ teacherLogin.style.display = 'none'; guestLogin.style.display = 'none'; }
+});
+
+function togglePassword() {
+  const passField = document.getElementById('teacher-password');
+  passField.type = passField.type === "password" ? "text" : "password";
+}
+
+function loginTeacher() {
+  const name = document.getElementById('teacher-name').value;
+  const password = document.getElementById('teacher-password').value;
+  const teacher = teachers.find(t => t.name === name && t.password === password);
+  if(teacher) { currentUser = teacher; showDashboard(); }
+  else { alert("Invalid credentials"); }
+}
+
+function continueAsGuest() { currentUser = { name: "Guest" }; showDashboard(); }
+
+function showDashboard() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  document.getElementById('teacher-section').style.display = currentUser.name !== "Guest" ? 'block':'none';
+}
+
+function populateSections() {
+  const strand = document.getElementById('strand').value;
+  const sectionSelect = document.getElementById('section');
+  sectionSelect.innerHTML = "<option value=''>Select Section</option>";
+  if(strandSections[strand]){
+    strandSections[strand].forEach(sec => {
+      const opt = document.createElement('option');
+      opt.value=sec;
+      opt.textContent=sec;
+      sectionSelect.appendChild(opt);
+    });
+    document.getElementById('section-div').style.display='block';
+  } else {
+    document.getElementById('section-div').style.display='none';
+  }
+}
+
+function showStudents() {
+  const strand = document.getElementById('strand').value;
+  const section = document.getElementById('section').value;
+  if(!strand || !section){ alert("Please select strand and section"); return; }
+
+  const studentList = document.getElementById('student-list');
+  studentList.innerHTML = '';
+
+  const filtered = studentsData
+    .filter(s => s.strand === strand && s.section === section)
+    .sort((a,b)=>a.name.localeCompare(b.name)); // alphabetical order
+
+  if(filtered.length === 0){
+    studentList.innerHTML = "<li>No students found in this section.</li>";
+    return;
+  }
+
+  filtered.forEach(stu => {
+    const li = document.createElement('li');
+    li.textContent = stu.name;
+    li.addEventListener('click', () => showProfile(stu));
+    studentList.appendChild(li);
+  });
+}
+
+function showProfile(student) {
+  currentStudent = student;
+  document.getElementById('dashboard').style.display='none';
+  document.getElementById('student-profile').style.display='block';
+  document.getElementById('student-name').textContent = student.name;
+  updateStudentProfile();
+}
+
+function backToDashboard() {
+  document.getElementById('student-profile').style.display='none';
+  document.getElementById('dashboard').style.display='block';
+}
+
+function logout() {
+  currentUser = null;
+  currentStudent = null;
+  document.getElementById('dashboard').style.display='none';
+  document.getElementById('login-screen').style.display='block';
+  roleSelect.value="";
+  teacherLogin.style.display="none";
+  guestLogin.style.display="none";
+}
+
+/* ----- ACTIVITIES & ABSENCES FUNCTIONS ----- */
+function addMissingActivity() {
+  const activityInput = document.getElementById('new-activity');
+  const activity = activityInput.value.trim();
+  if(activity && currentStudent){
+    currentStudent.missing.push(activity);
+    saveData();
+    updateStudentProfile();
+    activityInput.value = '';
+  } else alert("Enter a valid activity");
+}
+
+function addAbsence() {
+  const dateInput = document.getElementById('new-absence');
+  const date = dateInput.value;
+  if(date && currentStudent){
+    currentStudent.absences.push(date);
+    saveData();
+    updateStudentProfile();
+    dateInput.value = '';
+  } else alert("Select a valid date");
+}
+
+function updateStudentProfile() {
+  const missingList = document.getElementById('missing-activities');
+  const absencesList = document.getElementById('absences');
+  missingList.innerHTML = '';
+  absencesList.innerHTML = '';
+
+  currentStudent.missing.forEach((act, i) => {
+    const li = document.createElement('li');
+    li.textContent = act;
+    if(currentUser.name !== "Guest"){
+      const btn = document.createElement('button');
+      btn.textContent = "Delete";
+      btn.className="delete-activity";
+      btn.onclick = () => { currentStudent.missing.splice(i,1); saveData(); updateStudentProfile(); };
+      li.appendChild(btn);
+    }
+    missingList.appendChild(li);
+  });
+
+  currentStudent.absences.forEach((date, i) => {
+    const li = document.createElement('li');
+    li.textContent = date;
+    if(currentUser.name !== "Guest"){
+      const btn = document.createElement('button');
+      btn.textContent = "Delete";
+      btn.className="delete-activity";
+      btn.onclick = () => { currentStudent.absences.splice(i,1); saveData(); updateStudentProfile(); };
+      li.appendChild(btn);
+    }
+    absencesList.appendChild(li);
+  });
+}
+
+function saveData(){
+  localStorage.setItem('studentsData', JSON.stringify(studentsData));
+}
+</script>
+
+</body>
+</html>
